@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars and fill in the values.
+
+token = "ISI_TOKEN_ACCOUNT_1"
+
+region = "sg-sin-2"
+image  = "linode/ubuntu26.04"
+
+# Required, no root password is set on the node.
+ssh_key = "ssh-ed25519 AAAA... user@host"
+
+# Control plane on subnet-control-plane, workers on subnet-worker.
+nodes = {
+  "control-plane-01" = { type = "g6-standard-2", segment = "control-plane", ip = "10.10.1.11", tags = ["kubernetes", "control-plane"] }
+  "worker-01"        = { type = "g6-standard-4", segment = "worker",        ip = "10.10.2.11", tags = ["kubernetes", "worker"] }
+  "worker-02"        = { type = "g6-standard-4", segment = "worker",        ip = "10.10.2.12", tags = ["kubernetes", "worker"] }
+  "worker-03"        = { type = "g6-standard-4", segment = "worker",        ip = "10.10.2.13", tags = ["kubernetes", "worker"] }
+}

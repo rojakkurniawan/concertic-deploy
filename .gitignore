@@ -1,0 +1,31 @@
+# SSH keys
+ssh-key/id_*
+!ssh-key/*.pub
+
+# Terraform local state and secrets
+**/*.tfstate
+**/*.tfstate.*
+**/plan.bin
+**/plan.out
+**/terraform.tfvars
+**/*.auto.tfvars
+**/.terraform/
+**/.terraform.lock.hcl
+**/override.tf
+**/override.tf.json
+**/*_override.tf
+**/*_override.tf.json
+**/crash.log
+**/crash.*.log
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.cursor/

@@ -1,0 +1,27 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine
+    container_name: concertic-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: concertic
+      RABBITMQ_DEFAULT_PASS: concertic
+    ports:
+      - "100.100.0.7:5672:5672"
+      - "100.100.0.7:15672:15672"
+      - "100.100.0.7:15692:15692"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  rabbitmq_data:

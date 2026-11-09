@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:18.4-alpine
+    container_name: concertic-order-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: concertic_order
+      POSTGRES_USER: concertic
+      POSTGRES_PASSWORD: concertic
+    ports:
+      - "100.100.0.6:5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:

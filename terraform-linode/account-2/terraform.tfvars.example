@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars and fill in the values.
+
+token = "ISI_TOKEN_ACCOUNT_2"
+
+region = "sg-sin-2"
+image  = "linode/ubuntu26.04"
+
+# Required, no root password is set on the node.
+ssh_key = "ssh-ed25519 AAAA... user@host"
+
+# Support services, all on subnet-services 10.10.3.0/24.
+# role = "headscale" opens 443/tcp and 3478/udp for the control server.
+nodes = {
+  "data-01"     = { type = "g6-standard-4", ip = "10.10.3.11", tags = ["data"], role = "service" }
+  "rabbitmq-01" = { type = "g6-standard-4", ip = "10.10.3.12", tags = ["broker"], role = "service" }
+  "deployer"    = { type = "g6-standard-4", ip = "10.10.3.13", tags = ["deployer"], role = "headscale" }
+}
