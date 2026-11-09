@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: concertic-order
+  namespace: concertic-be
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: concertic-order
+  template:
+    metadata:
+      labels:
+        app: concertic-order
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: order
+          image: ghcr.io/rojakkurniawan/concertic-order-service:0.0.1
+          ports:
+            - name: http
+              containerPort: 8082
+          envFrom:
+            - secretRef:
+                name: concertic-order
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: concertic-order
+  namespace: concertic-be
+spec:
+  selector:
+    app: concertic-order
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http

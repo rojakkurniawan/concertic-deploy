@@ -1,0 +1,80 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: concertic-auth-migrate
+  namespace: concertic-be
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: migrate
+          image: ghcr.io/rojakkurniawan/concertic-auth-service:0.0.1-migrate
+          args: ["up"]
+          env:
+            - name: GOOSE_DRIVER
+              value: postgres
+            - name: GOOSE_MIGRATION_DIR
+              value: /app/migrations
+            - name: GOOSE_DBSTRING
+              valueFrom:
+                secretKeyRef:
+                  name: concertic-auth
+                  key: PG_URL
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: concertic-event-migrate
+  namespace: concertic-be
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: migrate
+          image: ghcr.io/rojakkurniawan/concertic-event-service:0.0.1-migrate
+          args: ["up"]
+          env:
+            - name: GOOSE_DRIVER
+              value: postgres
+            - name: GOOSE_MIGRATION_DIR
+              value: /app/migrations
+            - name: GOOSE_DBSTRING
+              valueFrom:
+                secretKeyRef:
+                  name: concertic-event
+                  key: PG_URL
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: concertic-order-migrate
+  namespace: concertic-be
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: migrate
+          image: ghcr.io/rojakkurniawan/concertic-order-service:0.0.1-migrate
+          args: ["up"]
+          env:
+            - name: GOOSE_DRIVER
+              value: postgres
+            - name: GOOSE_MIGRATION_DIR
+              value: /app/migrations
+            - name: GOOSE_DBSTRING
+              valueFrom:
+                secretKeyRef:
+                  name: concertic-order
+                  key: PG_URL

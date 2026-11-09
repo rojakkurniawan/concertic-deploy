@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: concertic-event
+  namespace: concertic-be
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: concertic-event
+  template:
+    metadata:
+      labels:
+        app: concertic-event
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: event
+          image: ghcr.io/rojakkurniawan/concertic-event-service:0.0.1
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - secretRef:
+                name: concertic-event
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: concertic-event
+  namespace: concertic-be
+spec:
+  selector:
+    app: concertic-event
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http

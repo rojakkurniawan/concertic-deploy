@@ -146,6 +146,28 @@ ansible-playbook -i /root/kubespray/inventory/kubernetes/inventory.ini /root/kub
 
 Lanjut deploy service Docker untuk database dan komponen lain.
 
+Buat hash password, lalu tambahkan blok ini di Caddyfile deployer. Username login adalah `concertic`.
+
+```sh
+caddy hash-password
+```
+
+```caddy
+mailpit.rojakkurniawan.dev {
+	basicauth {
+		concertic "$2a$14$0BE0cgJYTojtwW3DC6vdCeSn3a75vNGtWI09xaYnh/Zk5c6ddqNd2"
+	}
+	reverse_proxy 100.100.0.6:8025
+}
+```
+
+```sh
+sudo caddy fmt --overwrite /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl enable --now caddy
+sudo systemctl reload caddy
+```
+
 ## 10. Tes koneksi dari node
 
 Cek port Postgres, Redis, dan RabbitMQ dari node.
@@ -218,6 +240,18 @@ helm install kube-prometheus-stack \
 kubectl get pods -n monitoring
 kubectl get secret -n monitoring kube-prometheus-stack-grafana \
   -o jsonpath="{.data.admin-password}" | base64 -d; echo
+```
+
+Tambahkan di Caddyfile deployer.
+
+```caddy
+grafana.rojakkurniawan.dev {
+	reverse_proxy {
+		to 100.100.0.3:30080
+		to 100.100.0.4:30080
+		to 100.100.0.5:30080
+	}
+}
 ```
 
 ## 15. Exporter Postgres

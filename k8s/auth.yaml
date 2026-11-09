@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: concertic-auth
+  namespace: concertic-be
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: concertic-auth
+  template:
+    metadata:
+      labels:
+        app: concertic-auth
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: auth
+          image: ghcr.io/rojakkurniawan/concertic-auth-service:0.0.1
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: concertic-auth
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: concertic-auth
+  namespace: concertic-be
+spec:
+  selector:
+    app: concertic-auth
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

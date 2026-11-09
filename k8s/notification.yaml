@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: concertic-notification
+  namespace: concertic-be
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: concertic-notification
+  template:
+    metadata:
+      labels:
+        app: concertic-notification
+    spec:
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: notification
+          image: ghcr.io/rojakkurniawan/concertic-notification-service:0.0.1
+          ports:
+            - name: http
+              containerPort: 8083
+          envFrom:
+            - secretRef:
+                name: concertic-notification
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: concertic-notification
+  namespace: concertic-be
+spec:
+  selector:
+    app: concertic-notification
+  ports:
+    - name: http
+      port: 8083
+      targetPort: http

@@ -1,0 +1,79 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: concertic
+  namespace: concertic-be
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/auth`)
+      kind: Rule
+      services:
+        - name: concertic-auth
+          port: 8080
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/user`)
+      kind: Rule
+      services:
+        - name: concertic-auth
+          port: 8080
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/organizers`)
+      kind: Rule
+      services:
+        - name: concertic-auth
+          port: 8080
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/organizer/profile`)
+      kind: Rule
+      services:
+        - name: concertic-auth
+          port: 8080
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/admin/users`)
+      kind: Rule
+      services:
+        - name: concertic-auth
+          port: 8080
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/events`)
+      kind: Rule
+      services:
+        - name: concertic-event
+          port: 8081
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/organizer/events`) && !PathRegexp(`.*/sales`)
+      kind: Rule
+      services:
+        - name: concertic-event
+          port: 8081
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/orders`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/organizer/sales`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/organizer/events`) && PathRegexp(`.*/sales`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/admin/orders`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/admin/tickets`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/admin/sales`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082
+    - match: Host(`concertic.rojakkurniawan.dev`) && PathPrefix(`/v1/admin/events`)
+      kind: Rule
+      services:
+        - name: concertic-order
+          port: 8082

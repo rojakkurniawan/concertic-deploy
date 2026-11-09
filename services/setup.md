@@ -4,7 +4,7 @@ Dari folder `deploy`.
 
 ```powershell
 ssh -i ssh-key\id_ed25519 root@104.64.220.13 "mkdir -p /opt/services"
-scp -i ssh-key\id_ed25519 -r services\auth services\event services\order root@104.64.220.13:/opt/services/
+scp -i ssh-key\id_ed25519 -r services\auth services\event services\order services\mailpit root@104.64.220.13:/opt/services/
 ```
 
 Di `data-01`:
@@ -14,6 +14,7 @@ cd /opt/services
 docker compose -f auth/docker-compose.yml up -d
 docker compose -f event/docker-compose.yml up -d
 docker compose -f order/docker-compose.yml up -d
+docker compose -f mailpit/docker-compose.yml up -d
 ```
 
 RabbitMQ ke `rabbitmq-01`:
