@@ -24,6 +24,7 @@ ssh-key/id_*
 !.env.example
 *.pem
 *.key
+account-linode.md
 
 # OS and editor
 .DS_Store
