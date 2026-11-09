@@ -1,13 +1,19 @@
-- Copy Private key ke deployer bootstrap agar bisa di ssh dulu
+# Setup hostname dan hosts
 
-```
+## 1. Salin private key ke deployer
+
+Salin key SSH ke deployer bootstrap supaya node lain bisa diakses.
+
+```sh
 scp -i ssh-key\id_ed25519 ssh-key\id_ed25519 root@104.64.220.12:/root/.ssh/id_ed25519
 
 ssh root@104.64.220.12 -i .\ssh-key\id_ed25519
 chmod 600 ~/.ssh/id_ed25519
 ```
 
-`nano setup.sh`
+## 2. Buat skrip hostname
+
+Simpan skrip berikut di deployer sebagai `setup.sh`.
 
 ```sh
 #!/bin/bash
@@ -53,4 +59,10 @@ apply rabbitmq-01      104.64.220.14  "$hosts_a2"
 apply deployer         104.64.220.12  "$hosts_a2"
 ```
 
-`bash setup.sh`
+## 3. Jalankan skrip
+
+Set hostname dan isi `/etc/hosts` di semua node.
+
+```sh
+bash setup.sh
+```

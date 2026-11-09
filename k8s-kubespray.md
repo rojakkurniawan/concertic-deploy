@@ -1,3 +1,9 @@
+# Install Kubernetes dengan Kubespray
+
+## 1. Siapkan Kubespray
+
+Klon Kubespray v2.32.0 dan buat virtualenv Python 3.13.
+
 ```sh
 git clone --branch v2.32.0 --depth 1 https://github.com/kubernetes-sigs/kubespray.git
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -8,13 +14,19 @@ source /root/kubespray-venv/bin/activate
 python --version
 ```
 
-```
+## 2. Install dependensi dan salin inventory
+
+Pasang requirement Ansible, lalu salin inventory contoh menjadi `inventory/kubernetes`.
+
+```sh
 cd /root/kubespray
 uv pip install -r requirements.txt
 cp -rfp inventory/sample inventory/kubernetes
 ```
 
-`inventory/mycluster/inventory.ini`
+## 3. Isi inventory node
+
+Simpan daftar node di `inventory/kubernetes/inventory.ini`.
 
 ```ini
 [all]
@@ -39,7 +51,9 @@ kube_control_plane
 kube_node
 ```
 
-- Tambahkan di inventory/mycluster/group_vars/k8s_cluster/k8s-cluster.yml:
+## 4. Tambah alamat API server
+
+Tambahkan di `inventory/mycluster/group_vars/k8s_cluster/k8s-cluster.yml`.
 
 ```yml
 supplementary_addresses_in_ssl_keys:
@@ -48,43 +62,52 @@ kubeconfig_localhost: true
 kubectl_localhost: true
 ```
 
-- Masih di dalam virtualenv yang sama:
+## 5. Jalankan playbook cluster
+
+Masih di dalam virtualenv yang sama, cek SSH lalu pasang cluster.
 
 ```sh
-
 cd /root/kubespray
 
 ansible -i /root/kubespray/inventory/kubernetes/inventory.ini all -m ping --private-key=/root/.ssh/id_ed25519
 ansible-playbook -i /root/kubespray/inventory/kubernetes/inventory.ini /root/kubespray/cluster.yml -b -v --private-key=/root/.ssh/id_ed25519
-
 ```
 
+## 6. Pakai kubeconfig dari deployer
+
+Setelah playbook selesai, ganti alamat API server di `admin.conf` lalu salin ke `~/.kube/config`.
+
+```sh
+grep server: /root/kubespray/inventory/kubernetes/artifacts/admin.conf
 ```
 
-Setelah playbook selesai:
+Kalau yang tertulis `https://10.10.1.11:6443`, ganti menjadi:
 
-`grep server: /root/kubespray/inventory/kubernetes/artifacts/admin.conf`
-Kalau yang tertulis https://10.10.1.11:6443, ganti menjadi:
-
-
+```text
 https://100.100.0.2:6443
-Lalu:
+```
 
+```sh
 mkdir -p /root/.kube
 cp /root/kubespray/inventory/kubernetes/artifacts/admin.conf /root/.kube/config
-
 ```
 
-```
+## 7. Pasang kubectl lokal
+
+Salin biner kubectl dari artefak Kubespray lalu cek node.
+
+```sh
 cp /root/kubespray/inventory/kubernetes/artifacts/kubectl /usr/local/bin/kubectl
 chmod 755 /usr/local/bin/kubectl
 hash -r
 kubectl get nodes
 ```
 
-Simpan playbook ini di deployer sebagai /root/kubespray/tailscale-pod.yml:
+## 8. Arahkan trafik pod ke Tailscale
 
-```
+Simpan playbook ini di deployer sebagai `/root/kubespray/tailscale-pod.yml`.
+
+```yml
 - hosts: all
   become: true
   tasks:
@@ -112,27 +135,33 @@ Simpan playbook ini di deployer sebagai /root/kubespray/tailscale-pod.yml:
         state: started
 ```
 
-```
+```sh
 cd /root/kubespray
 source /root/kubespray-venv/bin/activate
 ansible-playbook -i /root/kubespray/inventory/kubernetes/inventory.ini /root/kubespray/tailscale-pod.yml \
   --private-key=/root/.ssh/id_ed25519
 ```
 
-```
-Lanjut deploy @service docker db dll nya
-```
+## 9. Deploy service data
 
-tes koneksi pod
+Lanjut deploy service Docker untuk database dan komponen lain.
 
-```
+## 10. Tes koneksi dari node
+
+Cek port Postgres, Redis, dan RabbitMQ dari node.
+
+```sh
 for target in 100.100.0.6:5432 100.100.0.6:5433 100.100.0.6:5434 100.100.0.6:6379 100.100.0.7:5672; do
   host=${target%%:*}; port=${target##*:}
   timeout 3 bash -c "echo >/dev/tcp/$host/$port" && echo "$target open" || echo "$target fail"
 done
 ```
 
-```
+## 11. Tes koneksi dari pod
+
+Jalankan pod di `worker-01` untuk memastikan pod bisa mencapai service data.
+
+```sh
 kubectl run nettest --restart=Never --image=busybox --overrides='{"spec":{"nodeName":"worker-01"}}' -- sh -c '
 for target in 100.100.0.6:5432 100.100.0.6:5433 100.100.0.6:5434 100.100.0.6:6379 100.100.0.7:5672; do
   host=${target%%:*}; port=${target##*:}
@@ -143,21 +172,31 @@ kubectl logs nettest
 kubectl delete pod nettest
 ```
 
-Install helm
+## 12. Install Helm
 
-```
+Pasang Helm lalu lihat StorageClass yang ada.
+
+```sh
 curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 kubectl get sc
 ```
 
-```
+## 13. StorageClass local-path
+
+Jadikan `local-path` sebagai StorageClass default.
+
+```sh
 kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.37/deploy/local-path-storage.yaml
 kubectl patch storageclass local-path -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
 kubectl get sc
 kubectl -n local-path-storage get pods
 ```
 
-```
+## 14. Prometheus dan Grafana
+
+Pasang kube-prometheus-stack dengan disk lokal dan Grafana di NodePort 30080.
+
+```sh
 helm install kube-prometheus-stack \
   oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
   --version 93.1.0 \
@@ -175,15 +214,17 @@ helm install kube-prometheus-stack \
   --set grafana.grafana\.ini.server.domain=grafana.rojakkurniawan.dev
 ```
 
-```
+```sh
 kubectl get pods -n monitoring
 kubectl get secret -n monitoring kube-prometheus-stack-grafana \
   -o jsonpath="{.data.admin-password}" | base64 -d; echo
 ```
 
-- Serivce Exporter
+## 15. Exporter Postgres
 
-```
+Pasang exporter untuk database auth, event, dan order.
+
+```sh
 helm install postgres-exporter-auth \
   oci://ghcr.io/prometheus-community/charts/prometheus-postgres-exporter \
   --namespace monitoring \
@@ -221,7 +262,11 @@ helm install postgres-exporter-order \
   --set serviceMonitor.labels.release=kube-prometheus-stack
 ```
 
-```
+## 16. Exporter Redis
+
+Pasang exporter Redis di node data.
+
+```sh
 helm install redis-exporter \
   oci://ghcr.io/prometheus-community/charts/prometheus-redis-exporter \
   --namespace monitoring \
@@ -230,18 +275,28 @@ helm install redis-exporter \
   --set serviceMonitor.labels.release=kube-prometheus-stack
 ```
 
-`curl -s http://100.100.0.7:15692/metrics | head`
+## 17. Node exporter di luar cluster
 
+Cek metrik RabbitMQ, lalu jalankan node exporter di node data dan RabbitMQ.
+
+```sh
+curl -s http://100.100.0.7:15692/metrics | head
 ```
+
+```sh
 docker run -d --name node-exporter --net=host --pid=host --restart unless-stopped quay.io/prometheus/node-exporter:v1.12.1
 ```
 
-```
+```sh
 curl -s http://100.100.0.6:9100/metrics | head
 curl -s http://100.100.0.7:9100/metrics | head
 ```
 
-```
+## 18. Scrape target di luar cluster
+
+Daftarkan node exporter dan metrik RabbitMQ ke Prometheus.
+
+```sh
 cat <<'EOF' | kubectl apply -f -
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: ScrapeConfig
@@ -272,13 +327,13 @@ spec:
 EOF
 ```
 
-```
+```sh
 kubectl get scrapeconfig -n monitoring
 kubectl get scrapeconfig -n monitoring --show-labels
 kubectl get prometheus -n monitoring -o yaml | grep -A5 scrapeConfig
 ```
 
-```
+```sh
 helm upgrade kube-prometheus-stack \
   oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
   --version 93.1.0 \
@@ -288,27 +343,35 @@ helm upgrade kube-prometheus-stack \
   --set prometheus.prometheusSpec.scrapeConfigSelector.matchLabels.release=kube-prometheus-stack
 ```
 
-```
+## 19. Metrics server
+
+Pasang metrics-server agar `kubectl top` bisa dipakai.
+
+```sh
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
 ```
 
-- Cocok untuk dev/skripsi; di production lebih baik perbaiki cert, bukan skip verify.
+Lewati verifikasi sertifikat kubelet agar metrics-server bisa mengambil metrik.
 
-```
+```sh
 kubectl -n kube-system patch deployment metrics-server --type='json' -p='[
   {"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"},
   {"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-preferred-address-types=InternalIP,ExternalIP,Hostname"}
 ]'
 ```
 
-```
+## 20. KEDA
+
+Pasang KEDA, lalu aktifkan ServiceMonitor-nya ke Prometheus.
+
+```sh
 helm repo add kedacore https://kedacore.github.io/charts
 helm repo update
 helm install keda kedacore/keda --namespace keda --create-namespace
 kubectl get pods -n keda
 ```
 
-```
+```sh
 helm upgrade keda kedacore/keda \
   --namespace keda \
   --reuse-values \

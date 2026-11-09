@@ -1,18 +1,29 @@
-```
+# Install Headscale
+
+## 1. Install paket Headscale
+
+Unduh dan pasang paket `.deb` sesuai arsitektur server.
+
+```sh
 HEADSCALE_VERSION="0.29.7"
 HEADSCALE_ARCH="$(dpkg --print-architecture)"
 wget --output-document=headscale.deb \
  "https://github.com/juanfont/headscale/releases/download/v${HEADSCALE_VERSION}/headscale_${HEADSCALE_VERSION}_linux_${HEADSCALE_ARCH}.deb"
-
 
 sudo apt install ./headscale.deb
 
 headscale version
 ```
 
-`sudo nano /etc/headscale/config.yaml`
+## 2. Konfigurasi Headscale
 
+Edit `/etc/headscale/config.yaml` lalu isi URL server dan prefix VPN.
+
+```sh
+sudo nano /etc/headscale/config.yaml
 ```
+
+```yaml
 server_url: https://headscale.rojakkurniawan.dev
 
 prefixes:
@@ -23,23 +34,29 @@ trusted_proxies:
   - ::1/128
 ```
 
-```
+## 3. Aktifkan layanan Headscale
+
+Uji konfigurasi, lalu aktifkan dan jalankan service.
+
+```sh
 sudo headscale configtest
 sudo systemctl enable headscale
 sudo systemctl restart headscale
 sudo systemctl status headscale --no-pager
 ```
 
-- Install Caddy
+## 4. Install Caddy
 
-```
+Pasang reverse proxy untuk HTTPS ke Headscale.
+
+```sh
 sudo apt install -y caddy
 sudo nano /etc/caddy/Caddyfile
 ```
 
-- Ganti seluruh blok :80 { ... } dengan konfigurasi berikut. Komentar yang diawali # boleh tetap ada.
+Ganti seluruh blok `:80 { ... }` dengan konfigurasi berikut. Komentar yang diawali `#` boleh tetap ada.
 
-```
+```caddy
 headscale.rojakkurniawan.dev {
     reverse_proxy 127.0.0.1:8080 {
         header_up True-Client-IP {remote_host}
@@ -48,26 +65,40 @@ headscale.rojakkurniawan.dev {
 }
 ```
 
-```
+```sh
 sudo caddy fmt --overwrite /etc/caddy/Caddyfile
 sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl enable --now caddy
 sudo systemctl reload caddy
 ```
 
-```
+## 5. Buat user dan preauth key
+
+Buat user Headscale, lalu buat kunci pendaftaran node.
+
+```sh
 sudo headscale users create infra
 sudo headscale users list
 sudo headscale preauthkeys create --user 1 # 1 id user headscale
 ```
 
-`curl -i https://headscale.rojakkurniawan.dev/health`
+## 6. Cek endpoint dan daftar node
 
-`curl -fsSL https://tailscale.com/install.sh | sh`
+Pastikan health Headscale hidup, lalu daftar node dengan Tailscale.
 
-`sudo tailscale up --login-server=https://headscale.rojakkurniawan.dev --authkey=KUNCI_BARU_UNTUK_NODE_INI`
-
+```sh
+curl -i https://headscale.rojakkurniawan.dev/health
 ```
+
+```sh
+curl -fsSL https://tailscale.com/install.sh | sh
+```
+
+```sh
+sudo tailscale up --login-server=https://headscale.rojakkurniawan.dev --authkey=KUNCI_BARU_UNTUK_NODE_INI
+```
+
+```sh
 sudo headscale nodes list
 sudo headscale users list
 
@@ -76,7 +107,11 @@ tailscale ip -4
 tailscale ping IP_VPN_NODE
 ```
 
-```
+## 7. Daftarkan semua node lewat SSH
+
+Script ini memasang Tailscale di setiap node dan mengecek IP VPN-nya.
+
+```sh
 (
 set -euo pipefail
 
@@ -171,11 +206,15 @@ headscale nodes list
 )
 ```
 
-ganti `/etc/hosts` lewat deployer
+## 8. Update `/etc/hosts` dari deployer
 
-`nano host.sh`
+Buat `hosts.sh`, lalu jalankan dari deployer untuk menyamakan hostname antar node.
 
+```sh
+nano hosts.sh
 ```
+
+```sh
 #!/bin/bash
 set -euo pipefail
 
@@ -218,4 +257,6 @@ apply rabbitmq-01      100.100.0.7 "$hosts_a2"
 apply deployer          100.100.0.1 "$hosts_a2"
 ```
 
-`bash hosts.sh`
+```sh
+bash hosts.sh
+```
