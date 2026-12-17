@@ -5,9 +5,9 @@
 Salin key SSH ke deployer bootstrap supaya node lain bisa diakses.
 
 ```sh
-scp -i ssh-key\id_ed25519 ssh-key\id_ed25519 root@104.64.220.12:/root/.ssh/id_ed25519
+scp -i private\ssh-key\id_ed25519 private\ssh-key\id_ed25519 root@104.64.220.12:/root/.ssh/id_ed25519
 
-ssh root@104.64.220.12 -i .\ssh-key\id_ed25519
+ssh root@104.64.220.12 -i .\private\ssh-key\id_ed25519
 chmod 600 ~/.ssh/id_ed25519
 ```
 

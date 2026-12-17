@@ -12,7 +12,7 @@ spec:
         - name: ghcr
       containers:
         - name: migrate
-          image: ghcr.io/rojakkurniawan/concertic-auth-service:0.0.1-migrate
+          image: ghcr.io/rojakkurniawan/concertic-auth-service:0.0.5-migrate
           args: ["up"]
           env:
             - name: GOOSE_DRIVER
@@ -39,7 +39,7 @@ spec:
         - name: ghcr
       containers:
         - name: migrate
-          image: ghcr.io/rojakkurniawan/concertic-event-service:0.0.1-migrate
+          image: ghcr.io/rojakkurniawan/concertic-event-service:0.0.5-migrate
           args: ["up"]
           env:
             - name: GOOSE_DRIVER
@@ -66,7 +66,7 @@ spec:
         - name: ghcr
       containers:
         - name: migrate
-          image: ghcr.io/rojakkurniawan/concertic-order-service:0.0.1-migrate
+          image: ghcr.io/rojakkurniawan/concertic-order-service:0.0.5-migrate
           args: ["up"]
           env:
             - name: GOOSE_DRIVER

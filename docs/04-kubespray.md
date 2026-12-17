@@ -105,12 +105,30 @@ kubectl get nodes
 
 ## 8. Arahkan trafik pod ke Tailscale
 
+Dua bagian, tanpa loop. `systemd-networkd` tidak menghapus aturan asing. Unit `pod-tailscale.service` bertipe `oneshot` dan ikut `tailscaled`: aturan `5200` serta `MASQUERADE` dipasang lagi setiap `tailscaled` mulai, lalu unit selesai. Perintah itu tidak diletakkan di `ExecStartPost` `tailscaled` supaya kegagalan `iptables` tidak menghentikan VPN.
+
 Simpan playbook ini di deployer sebagai `/root/kubespray/tailscale-pod.yml`.
 
 ```yml
 - hosts: all
   become: true
   tasks:
+    - name: Directory for networkd drop-in
+      file:
+        path: /etc/systemd/networkd.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Keep foreign Tailscale routes
+      copy:
+        dest: /etc/systemd/networkd.conf.d/99-tailscale.conf
+        mode: "0644"
+        content: |
+          [Network]
+          ManageForeignRoutes=no
+          ManageForeignRoutingPolicyRules=no
+      notify: restart systemd-networkd
+
     - name: Pod traffic to Tailscale survives reboot
       copy:
         dest: /etc/systemd/system/pod-tailscale.service
@@ -120,12 +138,13 @@ Simpan playbook ini di deployer sebagai `/root/kubespray/tailscale-pod.yml`.
           Description=Send pod traffic to Tailscale
           After=tailscaled.service network-online.target
           Wants=tailscaled.service
+          PartOf=tailscaled.service
           [Service]
           Type=oneshot
           ExecStart=/bin/sh -c 'ip rule del pref 5200; ip rule add pref 5200 from 10.233.64.0/18 lookup 52; iptables -t nat -C POSTROUTING -s 10.233.64.0/18 -o tailscale0 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.233.64.0/18 -o tailscale0 -j MASQUERADE'
           RemainAfterExit=yes
           [Install]
-          WantedBy=multi-user.target
+          WantedBy=tailscaled.service
 
     - name: Enable the unit
       systemd:
@@ -133,6 +152,12 @@ Simpan playbook ini di deployer sebagai `/root/kubespray/tailscale-pod.yml`.
         daemon_reload: true
         enabled: true
         state: started
+
+  handlers:
+    - name: restart systemd-networkd
+      systemd:
+        name: systemd-networkd
+        state: restarted
 ```
 
 ```sh
@@ -140,6 +165,42 @@ cd /root/kubespray
 source /root/kubespray-venv/bin/activate
 ansible-playbook -i /root/kubespray/inventory/kubernetes/inventory.ini /root/kubespray/tailscale-pod.yml \
   --private-key=/root/.ssh/id_ed25519
+```
+
+Restart `systemd-networkd` dapat memutus SSH sesaat. Pada node yang sudah terpasang, jalankan dari deployer satu per satu. Unit loop yang lama harus sudah dihapus.
+
+```sh
+for node in control-plane-01 worker-01 worker-02 worker-03; do
+  echo "== $node =="
+  ssh "$node" 'bash -s' <<'EOF'
+mkdir -p /etc/systemd/networkd.conf.d
+cat > /etc/systemd/networkd.conf.d/99-tailscale.conf <<'CONF'
+[Network]
+ManageForeignRoutes=no
+ManageForeignRoutingPolicyRules=no
+CONF
+cat > /etc/systemd/system/pod-tailscale.service <<'UNIT'
+[Unit]
+Description=Send pod traffic to Tailscale
+After=tailscaled.service network-online.target
+Wants=tailscaled.service
+PartOf=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'ip rule del pref 5200; ip rule add pref 5200 from 10.233.64.0/18 lookup 52; iptables -t nat -C POSTROUTING -s 10.233.64.0/18 -o tailscale0 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.233.64.0/18 -o tailscale0 -j MASQUERADE'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=tailscaled.service
+UNIT
+systemctl daemon-reload
+systemctl reenable pod-tailscale.service
+systemctl restart pod-tailscale.service
+systemctl restart systemd-networkd
+ip rule list | grep 5200
+EOF
+done
 ```
 
 ## 9. Deploy service data
@@ -194,6 +255,14 @@ kubectl logs nettest
 kubectl delete pod nettest
 ```
 
+Kalau pod tidak bisa mencapai `100.100.0.6` sementara SSH worker bisa, aturan rute `5200` mungkin sudah hilang. Pasang ulang dari deployer. Setiap worker harus menampilkan `5200: from 10.233.64.0/18 lookup 52`.
+
+```sh
+for node in worker-01 worker-02 worker-03; do
+  ssh "$node" 'systemctl restart pod-tailscale.service; ip rule list | grep 5200'
+done
+```
+
 ## 12. Install Helm
 
 Pasang Helm lalu lihat StorageClass yang ada.
@@ -226,7 +295,8 @@ helm install kube-prometheus-stack \
   --create-namespace \
   --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.storageClassName=local-path \
   --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.accessModes[0]=ReadWriteOnce \
-  --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.resources.requests.storage=20Gi \
+  --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.resources.requests.storage=25Gi \
+  --set prometheus.prometheusSpec.retention=60d \
   --set grafana.persistence.enabled=true \
   --set grafana.persistence.storageClassName=local-path \
   --set grafana.persistence.size=5Gi \
@@ -236,7 +306,30 @@ helm install kube-prometheus-stack \
   --set grafana.grafana\.ini.server.domain=grafana.rojakkurniawan.dev
 ```
 
+Pada rilis yang sudah terpasang, ubah retensi dan ukuran disk bersamaan. `--reuse-values` mempertahankan pengaturan Grafana dan NodePort. Templat volume StatefulSet tidak bisa diubah, jadi StatefulSet dan PVC Prometheus dihapus lalu dibuat ulang. Data metrik yang sudah tersimpan ikut terhapus. PVC Grafana tidak dihapus.
+
 ```sh
+helm upgrade kube-prometheus-stack \
+  oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
+  --version 93.1.0 \
+  --namespace monitoring \
+  --reuse-values \
+  --set prometheus.prometheusSpec.retention=60d \
+  --set prometheus.prometheusSpec.storageSpec.volumeClaimTemplate.spec.resources.requests.storage=25Gi
+```
+
+Matikan operator sebentar supaya StatefulSet tidak langsung dibuat lagi sebelum PVC lama terhapus.
+
+```sh
+kubectl scale deployment -n monitoring kube-prometheus-stack-operator --replicas=0
+kubectl delete sts -n monitoring prometheus-kube-prometheus-stack-prometheus
+kubectl delete pvc -n monitoring prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
+kubectl scale deployment -n monitoring kube-prometheus-stack-operator --replicas=1
+```
+
+```sh
+kubectl get prometheus -n monitoring -o jsonpath='{.items[0].spec.retention}{"\n"}'
+kubectl get pvc -n monitoring
 kubectl get pods -n monitoring
 kubectl get secret -n monitoring kube-prometheus-stack-grafana \
   -o jsonpath="{.data.admin-password}" | base64 -d; echo
@@ -355,6 +448,27 @@ metadata:
     release: kube-prometheus-stack
 spec:
   jobName: rabbitmq
+  staticConfigs:
+    - targets:
+        - 100.100.0.7:15692
+EOF
+```
+
+Metrik per queue.
+
+```sh
+cat <<'EOF' | kubectl apply -f -
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: rabbitmq-per-object
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: rabbitmq-per-object
+  metricsPath: /metrics/per-object
+  scrapeInterval: 15s
   staticConfigs:
     - targets:
         - 100.100.0.7:15692

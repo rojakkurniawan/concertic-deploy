@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: concertic-order
+  namespace: concertic-be
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: concertic-order
+  template:
+    metadata:
+      labels:
+        app: concertic-order
+    spec:
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: concertic-order
+      imagePullSecrets:
+        - name: ghcr
+      containers:
+        - name: order
+          image: ghcr.io/rojakkurniawan/concertic-order-service:0.0.5
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          ports:
+            - name: http
+              containerPort: 8082
+          envFrom:
+            - secretRef:
+                name: concertic-order
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "10"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: concertic-order
+  namespace: concertic-be
+  labels:
+    app: concertic-order
+spec:
+  selector:
+    app: concertic-order
+  ports:
+    - name: http
+      port: 8082
+      targetPort: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: concertic-order
+  namespace: concertic-be
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: concertic-order
+  endpoints:
+    - port: http
+      path: /metrics

@@ -1,6 +1,3 @@
-# SSH keys
-ssh-key/id_*
-!ssh-key/*.pub
 
 # Terraform local state and secrets
 **/*.tfstate
@@ -24,9 +21,13 @@ ssh-key/id_*
 !.env.example
 *.pem
 *.key
-account-linode.md
+private/
 
 # OS and editor
 .DS_Store
 Thumbs.db
 .cursor/
+
+# Alat lokal
+.claude/
+.sentry-native/

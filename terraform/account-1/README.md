@@ -31,11 +31,11 @@ Versi dan lokasi:
 ## Siapkan
 
 ```powershell
-cd deploy\terraform-linode\account-1
+cd deploy\terraform\account-1
 Copy-Item terraform.tfvars.example terraform.tfvars
 ```
 
-Isi `terraform.tfvars` dengan token akun 1 dan isi `deploy\ssh-key\id_ed25519.pub`.
+Isi `terraform.tfvars` dengan token akun 1 dan isi `deploy\private\ssh-key\id_ed25519.pub`.
 
 ## Init
 

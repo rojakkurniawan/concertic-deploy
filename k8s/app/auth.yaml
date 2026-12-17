@@ -17,7 +17,14 @@ spec:
         - name: ghcr
       containers:
         - name: auth
-          image: ghcr.io/rojakkurniawan/concertic-auth-service:0.0.1
+          image: ghcr.io/rojakkurniawan/concertic-auth-service:0.0.5
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
           ports:
             - name: http
               containerPort: 8080
@@ -38,6 +45,8 @@ kind: Service
 metadata:
   name: concertic-auth
   namespace: concertic-be
+  labels:
+    app: concertic-auth
 spec:
   selector:
     app: concertic-auth
@@ -45,3 +54,18 @@ spec:
     - name: http
       port: 8080
       targetPort: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: concertic-auth
+  namespace: concertic-be
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: concertic-auth
+  endpoints:
+    - port: http
+      path: /metrics

@@ -17,7 +17,14 @@ spec:
         - name: ghcr
       containers:
         - name: notification
-          image: ghcr.io/rojakkurniawan/concertic-notification-service:0.0.1
+          image: ghcr.io/rojakkurniawan/concertic-notification-service:0.0.5
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
           ports:
             - name: http
               containerPort: 8083
@@ -38,6 +45,8 @@ kind: Service
 metadata:
   name: concertic-notification
   namespace: concertic-be
+  labels:
+    app: concertic-notification
 spec:
   selector:
     app: concertic-notification
@@ -45,3 +54,18 @@ spec:
     - name: http
       port: 8083
       targetPort: http
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: concertic-notification
+  namespace: concertic-be
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: concertic-notification
+  endpoints:
+    - port: http
+      path: /metrics

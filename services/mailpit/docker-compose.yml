@@ -1,11 +1,18 @@
 services:
   mailpit:
-    image: axllent/mailpit:v1.27.1
+    image: axllent/mailpit:v1.33.0
     container_name: concertic-mailpit
     restart: unless-stopped
     ports:
       - "100.100.0.6:1025:1025"
       - "100.100.0.6:8025:8025"
     environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: "100000"
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    volumes:
+      - mailpit_data:/data
+
+volumes:
+  mailpit_data:

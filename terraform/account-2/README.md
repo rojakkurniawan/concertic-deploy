@@ -31,11 +31,11 @@ Port `5432`, `6379`, `5672` tidak dibuka di Cloud Firewall, aksesnya dibatasi di
 ## Siapkan
 
 ```powershell
-cd deploy\terraform-linode\account-2
+cd deploy\terraform\account-2
 Copy-Item terraform.tfvars.example terraform.tfvars
 ```
 
-Isi `terraform.tfvars` dengan token akun 2 dan isi `deploy\ssh-key\id_ed25519.pub`.
+Isi `terraform.tfvars` dengan token akun 2 dan isi `deploy\private\ssh-key\id_ed25519.pub`.
 
 ## Init
 
